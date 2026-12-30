@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voltage drop calculator</title>
+<meta name="claude:search" content="A cable voltage drop calculator for single-phase, three-phase and DC circuits. Enter current, length and cable size to see the drop, the voltage at the load and a suggested size.">
+<style>
+:root{color-scheme:light;box-sizing:border-box;--bg:#eef1ee;--card:#fff;--ink:#17241f;--mut:#56665f;--line:#c8d0cb;--cu:#a95a24;--ok:#16703f;--bad:#b3261e;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101915;--card:#19251f;--ink:#e8efea;--mut:#9db0a6;--line:#34453c;--cu:#e39a5f;--ok:#5fd08f;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101915;--card:#19251f;--ink:#e8efea;--mut:#9db0a6;--line:#34453c;--cu:#e39a5f;--ok:#5fd08f;--bad:#ff8a80}
+*,*:before,*:after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.5rem 1rem}
+h1{font-size:1.7rem;margin:0 0 1rem;line-height:1.2}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+label{display:block;font-size:.9rem;color:var(--mut)}
+input,select{width:100%;margin-top:.2rem;padding:.6rem;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+input:focus,select:focus{outline:2px solid var(--cu)}
+.out{margin-top:1.2rem;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
+.run{display:flex;align-items:center;gap:.6rem;font-weight:600}
+.wire{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--cu),color-mix(in srgb,var(--cu) 35%,transparent))}
+#pct{font-size:2.6rem;font-weight:700;margin:.4rem 0 0}
+.good{color:var(--ok)}.over{color:var(--bad)}
+p{margin:.3rem 0}
+small{display:block;color:var(--mut);margin-top:1rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Cable voltage drop calculator</h1>
+<div class="grid">
+<label>System<select id="sys"><option value="1">Single phase</option><option value="3">Three phase</option><option value="dc">DC</option></select></label>
+<label>Voltage (V)<input id="v" type="number" min="1" value="230"></label>
+<label>Current (A)<input id="i" type="number" min="0" value="20"></label>
+<label>One-way length (m)<input id="l" type="number" min="0" value="30"></label>
+<label>Cable size (mm²)<select id="a"></select></label>
+<label>Conductor<select id="m"><option value="0.02064">Copper</option><option value="0.0340">Aluminium</option></select></label>
+<label>Power factor<input id="pf" type="number" min="0.1" max="1" step="0.01" value="0.9"></label>
+<label>Allowed drop (%)<input id="lim" type="number" min="0.1" step="0.5" value="3"></label>
+</div>
+<div class="out" aria-live="polite">
+<div class="run"><span id="src"></span><span class="wire"></span><span id="load"></span></div>
+<div id="pct"></div>
+<p id="txt"></p>
+<p id="rec"></p>
+</div>
+<small>Estimate only: conductors at 70 °C, reactance 0.08 mΩ/m for AC. This does not check whether the cable can safely carry the current. Confirm the current rating and breaker size with your wiring code before installing.</small>
+</main>
+<script>
+var S=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240];
+var $=function(id){return document.getElementById(id)};
+S.forEach(function(s){$('a').add(new Option(s,s))});
+$('a').value=4;
+function calc(){
+  var sys=$('sys').value,dc=sys==='dc';
+  $('pf').disabled=dc;
+  var V=+$('v').value,I=+$('i').value,L=+$('l').value,rho=+$('m').value,pf=dc?1:+$('pf').value,lim=+$('lim').value;
+  if(!(V>0&&I>=0&&L>=0&&pf>0&&pf<=1&&lim>0)){
+    $('pct').textContent='';$('src').textContent='';$('load').textContent='';$('rec').textContent='';
+    $('txt').textContent='Check your numbers: voltage and allowed drop above 0, power factor up to 1.';return;
+  }
+  var k=sys==='3'?Math.sqrt(3):2,x=dc?0:0.00008,sin=Math.sqrt(1-pf*pf);
+  function drop(A){return k*I*L*(rho/A*pf+x*sin)}
+  var d=drop(+$('a').value),p=d/V*100,ok=p<=lim;
+  $('src').textContent=V+' V';
+  $('load').textContent=Math.max(0,V-d).toFixed(1)+' V';
+  $('pct').textContent=p.toFixed(2)+'%';
+  $('pct').className=ok?'good':'over';
+  $('txt').textContent='Drop of '+d.toFixed(2)+' V. '+(ok?'Within your limit.':'Above your limit.');
+  var best=S.find(function(A){return drop(A)/V*100<=lim});
+  $('rec').textContent=best?'Smallest size within the drop limit: '+best+' mm²':'No size up to 240 mm² meets this limit.';
+}
+$('sys').addEventListener('change',function(){$('v').value={'1':230,'3':400,dc:24}[this.value]});
+document.querySelector('main').addEventListener('input',calc);
+document.querySelector('main').addEventListener('change',calc);
+calc();
+</script>
+</body>
+</html>
